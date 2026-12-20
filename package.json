@@ -1,0 +1,19 @@
+{
+  "name": "manevia-early-access",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Manevia early access site: X tasks, EVM wallet and a $MANV pass. Node + PostgreSQL, made for Railway.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "sharp": "^0.33.5"
+  }
+}
