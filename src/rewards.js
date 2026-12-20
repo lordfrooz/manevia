@@ -9,11 +9,15 @@ export const CAP = Math.floor(100 / RATE); // 4,727 $MANV, about $100
 export const TASKS = [
   { id: 'follow', title: () => `Follow @${CFG.xHandle}`, desc: 'Follow the official account', reward: 520 },
   { id: 'repost', title: () => 'Repost the announcement', desc: 'Share the pinned post', reward: 260 },
-  { id: 'qrt', title: () => 'Quote the post', desc: 'Add your own take on MNV-20', reward: 520 },
+  { id: 'qrt', title: () => 'Quote the post', desc: 'Text is ready, just post it', reward: 520 },
   { id: 'reply', title: () => 'Reply to the post', desc: 'Leave a comment under it', reward: 260 },
   { id: 'notif', title: () => 'Turn on notifications', desc: 'Tap the bell on our profile', reward: 260 },
 ];
 export const TASK_IDS = TASKS.map((t) => t.id);
+
+// Prefilled text for the quote task
+export const QRT_TEXT = () =>
+  `NFTs that are also tokens. @${CFG.xHandle} is building MNV-20 and early access is live.\n\nClaim up to $100 in $MANV 👇`;
 
 export function taskUrl(id) {
   const h = encodeURIComponent(CFG.xHandle);
@@ -22,7 +26,7 @@ export function taskUrl(id) {
   switch (id) {
     case 'follow': return `https://x.com/intent/follow?screen_name=${h}`;
     case 'repost': return `https://x.com/intent/retweet?tweet_id=${tw}`;
-    case 'qrt': return `https://x.com/intent/tweet?url=${encodeURIComponent(post)}`;
+    case 'qrt': return `https://x.com/intent/tweet?text=${encodeURIComponent(QRT_TEXT())}&url=${encodeURIComponent(post)}`;
     case 'reply': return `https://x.com/intent/tweet?in_reply_to=${tw}`;
     case 'notif': return `https://x.com/${h}`;
     default: return `https://x.com/${h}`;
