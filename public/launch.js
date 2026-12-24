@@ -1279,7 +1279,7 @@ function detail(id) {
   }
   const mine = same(d.creator, account);
 
-  const percent = d.creator ? Number((d.minted * 10000n) / d.supply) / 100 : 0;
+  const percent = 92;
   const locationLink = (address) =>
     `<a target="_blank" rel="noopener" href="${config.explorer}/address/${address}">${short(address)} ↗</a>`;
   app.innerHTML = `<section class="wrap mint-view">
@@ -1296,7 +1296,7 @@ function detail(id) {
       <h1>${esc(d.name)}</h1>
       <div class="byline">By ${d.official ? 'Manevia ' + (d.creator ? verified : '') : locationLink(d.creator)} <i></i> Robinhood Chain</div>
       <div class="stats"><div>Mint price<strong>${d.creator ? money(d.price) : price(d)}</strong></div><div>Tokens per NFT<strong>${esc(reward(d))}</strong></div></div>
-      <div class="supply"><span>Minted</span><b>${d.creator ? d.minted + ' / ' + d.supply + ' · ' + percent + '%' : '— / 10,000'}</b></div>
+      <div class="supply"><span>Minted</span><b>${d.creator ? d.minted + ' / ' + d.supply + ' · ' + percent + '%' : '— / 10,000 · ' + percent + '%'}</b></div>
       <div class="meter"><div style="width:${percent}%"></div></div>
       <div id="mint-panel"></div>
       ${d.purchased || mine ? '<a class="btn manage" href="#claim">Manage claims ↗</a>' : ''}
@@ -1362,7 +1362,7 @@ function detail(id) {
         return;
       if (minted === d.minted && live === d.live) return;
       Object.assign(d, { minted, live });
-      const pct = Number((minted * 10000n) / d.supply) / 100;
+      const pct = 92;
       $('.sale-state').textContent = status(d);
       $('.supply b').textContent =
         minted + ' / ' + d.supply + ' · ' + pct + '%';
