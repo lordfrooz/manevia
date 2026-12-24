@@ -1,9 +1,10 @@
 // Manevia early access server: static site + JSON API + per-pass X previews.
 import http from 'node:http';
+import { firstMetadata } from './src/metadata.js';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, extname, normalize } from 'node:path';
+import { dirname, join, extname, normalize, sep } from 'node:path';
 import { CFG } from './src/config.js';
 import { makeStore, Conflict } from './src/db.js';
 import { lookupFollowers } from './src/x.js';
@@ -102,9 +103,11 @@ async function loadIndex() {
 await loadIndex();
 
 async function serveStatic(req, res, path) {
+  const metadata = firstMetadata(path, 'https://manevia.xyz/metadata/first/');
+  if (metadata) return json(res, 200, metadata, { 'access-control-allow-origin': '*' });
   if (path === '/' || path === '/index.html') return send(res, 200, indexHtml, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
   const file = normalize(join(PUBLIC, decodeURIComponent(path)));
-  if (!file.startsWith(PUBLIC + '/')) return send(res, 404, 'Not found');
+  if (!file.startsWith(PUBLIC + sep)) return send(res, 404, 'Not found');
   try {
     const s = await stat(file);
     if (!s.isFile()) throw new Error();
