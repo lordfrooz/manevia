@@ -1,19 +1,32 @@
 {
-  "name": "manevia-early-access",
+  "name": "manevia-launchpad",
   "version": "1.0.0",
   "private": true,
-  "description": "Manevia early access site: X tasks, EVM wallet and a $MANV pass. Node + PostgreSQL, made for Railway.",
+  "description": "Manevia launchpad and early access on Robinhood Chain",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build": "node scripts/build.js && node scripts/bundle.js",
+    "test": "npm run build && node --test",
     "dev": "node --watch server.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "dependencies": {
+    "@metamask/connect-evm": "^2.1.1",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@web3-onboard/coinbase": "^2.4.2",
+    "@web3-onboard/core": "^2.24.1",
+    "@web3-onboard/injected-wallets": "^2.11.3",
+    "ethers": "^6.18.0",
     "pg": "^8.13.1",
     "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "ganache": "^7.9.2",
+    "solc": "0.8.30"
   }
 }

@@ -1,4 +1,7 @@
 node_modules/
+public/wallet.js
+*.sqlite*
+test/*.bytecode
 .env
 .DS_Store
 *.log

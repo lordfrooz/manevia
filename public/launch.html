@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Manevia · Liquid NFT Launchpad</title>
+    <link rel="icon" href="/m.png" />
+    <link rel="stylesheet" href="/launch.css" />
+    <link rel="stylesheet" href="/mint.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar wrap">
+        <a class="brand" href="#explore"
+          ><img src="/word.png" alt="Manevia"
+        /></a>
+        <nav>
+          <a href="#explore">Explore</a><a href="#mint">Mint</a
+          ><a href="#create">Create</a><a href="#portfolio">Portfolio</a
+          ><a href="#claim">Claim</a><a href="#docs">Docs</a>
+        </nav>
+        <span id="network" class="status"></span
+        ><button id="connect">Connect wallet</button>
+      </div>
+    </header>
+    <aside hidden id="notice"></aside>
+    <main id="app"><div class="wrap page">Loading collections…</div></main>
+    <footer class="wrap">
+      <span>Manevia &nbsp; / &nbsp; MNV-20</span
+      ><a href="/early-access">Early access ↗</a>
+    </footer>
+    <dialog>
+      <button class="close" aria-label="Close">×</button>
+      <h2></h2>
+      <p></p>
+      <div id="actions"></div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="/field.js"></script>
+    <script type="module" src="/launch.js"></script>
+  </body>
+</html>

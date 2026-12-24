@@ -1,11 +1,15 @@
 // Manevia early access server: static site + JSON API + per-pass X previews.
 import http from 'node:http';
-import { firstMetadata } from './src/metadata.js';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname, normalize, sep } from 'node:path';
 import { CFG } from './src/config.js';
+import { launchNetwork } from './src/network.js';
+import { fetchFirstQuote } from './src/first.js';
+import { firstMetadata, checkMetadata } from './src/metadata.js';
+import { JsonRpcProvider } from 'ethers';
+import { claimStore, claimsService } from './src/claims.js';
 import { makeStore, Conflict } from './src/db.js';
 import { lookupFollowers } from './src/x.js';
 import { TASKS, TASK_IDS, PER, USD_PER_UNIT, CAP, taskUrl, bonus, allocation, taskTotal, usd } from './src/rewards.js';
@@ -13,7 +17,15 @@ import { passImage, escAttr } from './src/og.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(here, 'public');
+const launch = launchNetwork(process.env, CFG.production);
 const db = await makeStore();
+if (launch.factory && CFG.production && !db.pool) throw Error('Set DATABASE_URL for claim records before launch.');
+const records = await claimStore(db.pool,join(here,'manevia-claims.sqlite'));
+const claims = launch.factory ? claimsService(
+  new JsonRpcProvider(launch.rpc,undefined,{batchMaxCount:1}),
+  launch.factory, JSON.parse(await readFile(join(PUBLIC,'contracts.json'),'utf8')),
+  records, launch
+) : null;
 const COOKIE = 'mnv_s';
 const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
 const WALLET_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -103,16 +115,22 @@ async function loadIndex() {
 await loadIndex();
 
 async function serveStatic(req, res, path) {
-  const metadata = firstMetadata(path, 'https://manevia.xyz/metadata/first/');
-  if (metadata) return json(res, 200, metadata, { 'access-control-allow-origin': '*' });
-  if (path === '/' || path === '/index.html') return send(res, 200, indexHtml, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+  const metadata = firstMetadata(path, launch.metadata);
+  if (metadata) return json(res,200,metadata,{'access-control-allow-origin':'*'});
+  if (path === '/early-access' || path === '/index.html') return send(res, 200, indexHtml, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+  if (path === '/') path = '/launch.html';
+  if (path === '/network.json') return json(res,200,launch);
+  if (path === '/ethers.js') {
+    const lib = 'ethers/dist/ethers.min.js';
+    return send(res,200,await readFile(join(here,'node_modules',lib)),{'content-type':TYPES['.js']});
+  }
   const file = normalize(join(PUBLIC, decodeURIComponent(path)));
   if (!file.startsWith(PUBLIC + sep)) return send(res, 404, 'Not found');
   try {
     const s = await stat(file);
     if (!s.isFile()) throw new Error();
     const buf = await readFile(file);
-    return send(res, 200, buf, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'public, max-age=86400' });
+    return send(res, 200, buf, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
   } catch {
     return send(res, 404, 'Not found', { 'content-type': 'text/plain' });
   }
@@ -147,15 +165,33 @@ function sharePage(p) {
 <meta property="og:image" content="${escAttr(img)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@${escAttr(CFG.xHandle)}">
 <meta name="twitter:title" content="${escAttr(title)}"><meta name="twitter:description" content="${escAttr(desc)}"><meta name="twitter:image" content="${escAttr(img)}">
-<meta http-equiv="refresh" content="0; url=/#claim">
+<meta http-equiv="refresh" content="0; url=/early-access#claim">
 <style>body{background:#050505;color:#f3f3f1;font:16px system-ui;display:grid;place-items:center;min-height:100vh;margin:0}a{color:#fff}</style>
-</head><body><a href="/#claim">Continue to Manevia early access</a></body></html>`;
+</head><body><a href="/early-access#claim">Continue to Manevia early access</a></body></html>`;
 }
 
 /* ---------- API ---------- */
+let rateRequest, rateExpires = 0;
 async function api(req, res, path) {
   const ip = clientIp(req);
   const method = req.method;
+  if (method === 'GET' && path === '/api/eth-usd') {
+    if (Date.now() >= rateExpires) {
+      rateExpires = Date.now() + 15000;
+      rateRequest = fetchFirstQuote().catch(() => null);
+    }
+    const trade = await rateRequest;
+    if (!trade || Date.now() - Date.parse(trade.time) > 60000)
+      return fail(res,503,'USD price unavailable');
+    return json(res,200,{price:trade.price,time:trade.time});
+  }
+  if (method === 'GET' && path === '/api/first-quote') {
+    if (limited(ip, 'quote', 10)) return fail(res,429,'Try again in a minute.');
+    try { await checkMetadata(launch.metadata); }
+    catch { return fail(res,503,'Publish and verify the collection metadata and artwork at manevia.xyz before creating First Collection.'); }
+    try { return json(res,200,await fetchFirstQuote()); }
+    catch { return fail(res,503,'Fresh ETH/USD quote unavailable. Try again.'); }
+  }
 
   if (method === 'GET' && path === '/api/config') {
     return json(res, 200, {
@@ -181,6 +217,14 @@ async function api(req, res, path) {
   if (method !== 'POST') return fail(res, 404, 'Not found');
   if (limited(ip, 'post', 60)) return fail(res, 429, 'Too many requests. Wait a minute and try again.');
   const b = await body(req);
+  if (path.startsWith('/api/claims/')) {
+    if(!claims)return fail(res,503,'Claim service awaits factory deployment.');
+    try {return json(res,200,await claims(path.slice('/api/claims/'.length),b));}
+    catch(e){
+      const safe=/^(MANV|Invalid wallet|Invalid collection|Request already|Invalid transaction|Wrong network|Factory mismatch|Unregistered collection|No pending|No remaining|A successful payment|Wait for two|Token, sender|Payment already)/;
+      return fail(res,400,safe.test(e.message)?e.message:'Could not verify the request. Refresh and try again.');
+    }
+  }
 
   if (path === '/api/session') {
     if (limited(ip, 'session', 12)) return fail(res, 429, 'Too many attempts. Wait a minute and try again.');
@@ -249,7 +293,11 @@ async function api(req, res, path) {
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   try {
-    if (path === '/health') return send(res, 200, 'ok', { 'content-type': 'text/plain' });
+    if (path === '/health') {
+      try { await records.check(); }
+      catch { return fail(res,503,'Claim storage unavailable'); }
+      return send(res, 200, 'ok', { 'content-type': 'text/plain' });
+    }
     if (path.startsWith('/api/')) return await api(req, res, path);
     let m = path.match(/^\/p\/(\d{1,7})\/?$/);
     if (m) {
@@ -272,5 +320,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(CFG.port, () => console.log(`[manevia] listening on :${CFG.port} (${db.kind} store, followers: ${CFG.followerMode})`));
+server.listen(CFG.port, process.env.BIND_HOST, () => console.log(`[manevia] listening on :${CFG.port} (${db.kind} store, followers: ${CFG.followerMode})`));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));

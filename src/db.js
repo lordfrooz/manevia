@@ -38,6 +38,7 @@ export async function makeStore() {
   const one = async (q, v) => (await pool.query(q, v)).rows[0] || null;
   return {
     kind: 'postgres',
+    pool,
     byToken: (t) => one('select * from participants where token=$1', [t]),
     byHandle: (lc) => one('select * from participants where handle_lc=$1', [lc]),
     byPass: (n) => one('select * from participants where pass_no=$1', [n]),

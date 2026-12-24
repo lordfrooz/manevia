@@ -1,4 +1,33 @@
-# Manevia early access
+# Manevia Launchpad
+
+Ana sayfada launchpad, `/#docs` altında kullanıcı belgeleri ve `/early-access` altında eski pass akışı bulunur.
+Varsayılan ağ Robinhood Chain mainnet (4663). `LAUNCH_FACTORY` boşsa mint ve koleksiyon yayını kapalıdır.
+Sunucu, `PUBLIC_RPC_URL` boş bırakıldığında resmî genel RPC adresini seçer.
+Uygulama, seçilen ağdaki factory kodu yerel derlemeyle eşleşmeden işlem açmaz.
+Dağıtım ekranı yalnızca yerel geliştirme sunucusunda `LOCAL_SETUP=1` ile açılır.
+Tek kullanıcı ağı Robinhood Chain mainnet (4663). Uygulama farklı bir ağ yapılandırılırsa açılmaz.
+Node 22.13 veya üzeriyle `npm ci`, `npm test` ve `node --env-file=.env server.js` çalıştır.
+Yerel başlatma için `.env.example` dosyasını temel al. RPC adresi tarayıcıya gönderilir, gizli anahtar koyma.
+Factory adresi boşken taslaklar, token kontrolü ve belgeler kullanılabilir. Satış ve ödeme talepleri zincir kayıtları gerektirir.
+Railway üzerinde `BIND_HOST` ve `LOCAL_SETUP` tanımlama. Üretimde bir factory ayarlamadan önce PostgreSQL bağlantısını kur.
+Yerel geliştirmede veritabanı yoksa claim kayıtları manevia-claims.sqlite dosyasına yazılır.
+Create taslağı ve işlem geçmişi tarayıcıda saklanır. Portfolio, cüzdan bakiyesini ilk mint sayısından ayrı gösterir.
+Claim sayfası ilk alıcının imzalı taleplerini kaydeder. Proje sahibi aynı cüzdandan alıcıya tam tutarı tek transferle yollar.
+İki onay sonrası işlem kimliğini imzalayarak Claim ekranına kaydeder. Her işlem kimliği yalnızca bir kez kaydedilebilir.
+Önceden yapılan veya platform dışında kalan ödemeleri ayrıca kontrol et. Ödeme otomatik yapılmaz.
+### First Collection
+- Üretimde DATABASE_URL ile PostgreSQL ve kalıcı HTTPS SITE_URL tanımla. /health claim tablosunu da kontrol eder. Her NFT için https://manevia.xyz/metadata/first/1 ile /10000 arasında seri numarası ve ortak /first-collection.png sunulur. contractURI için /metadata/first/collection kullanılır. Yayından sonra bu adresleri koru. Creator imzadan önce canlı adresler kontrol edilir.
+Cüzdan seçimi Web3 Onboard üzerinden çalışır. MetaMask Connect, Coinbase Wallet ve tarayıcıda algılanan EVM cüzdanları desteklenir. Telefon üzerinden siteye erişmek için HTTPS kullan. npm run build ile cüzdan paketini oluştur.
+- Yerelde LOCAL_SETUP=1 ve BIND_HOST=127.0.0.1 ile #setup açılır. Factory dağıtıldıktan sonra LAUNCH_FACTORY tanımla ve yeniden başlat. Factory sahibi Portfolio → Review First Collection üzerinden güncel Coinbase ETH/USD kurundan 0,80 USD karşılığını kontrol eder. ETH fiyatı oluşturma anında kalıcı olur. Teklifin geçerliliği son işlem saatinden itibaren 120 saniyedir. Factory ilk koleksiyonu otomatik tanır. FIRST_DROP isteğe bağlı adres kontrolüdür.
+- 10.000 MNV. İlk satış kapalı başlar. Her mint geliri otomatik olarak 0x81A3ACbe12604199977c5744B7fF29DEC197f85a adresine gider. Koleksiyonu açmadan önce bu adresi ve fiyatı doğrula.
+- NFT başına 1.000 MANV hakkını site ilk alıcıya yazar. Talep için token gerekmez. Çıktığında MANV_TOKEN tanımlayıp sunucuyu yeniden başlat. Creator cüzdanından manuel transfer yap, iki onay sonra Claim üzerinden işlem hashini kaydet. PostgreSQL yedeklerini koru.
+- Test için TEST_DATABASE_URL ile ayrı PostgreSQL veritabanı verilirse First Collection testi geçici şemada çalışır. Diğer durumda SQLite kullanır.
+
+- **Koleksiyonlar** — Create formu mevcut tokenın adresini ve sembolünü ister. Sembol eşleşmesi tokenın güvenilirliğini veya fonlandığını göstermez. NFT metadata URI’si taban adrese 1’den başlayan kimlik eklenerek oluşturulur. NFT başına tam token sayısı ve fiyat sabittir. Satışı yalnızca oluşturucu açar, durdurur ve ETH gelirini çeker. İşlem başına en fazla 20 NFT alınır.
+- **Hak listesi** — Export allocations dosyası ilk mint adreslerini toplar. Miktarlar tam token cinsindendir. CSV tüm alımları kapsar. Önceki ödemeleri düşmez. Dağıtımı proje yürütür. Ödeme takibi Claim sayfasındadır.
+- **Yayın durumu** — Yerel prototip. Kontratlar bağımsız incelemeden geçmedi.  Liste her yenilemede doğrudan zincirden okunur. Büyük koleksiyon sayılarında indeksleme gerekir.
+
+## Manevia early access
 
 MNV-20 early access sitesi. Kullanıcı X kullanıcı adını girer, 5 X görevini sırayla yapar, EVM adresini ekler ve $MANV allocation'ı olan bir pass alır. Her pass'in X'te paylaşınca çıkan kendi önizleme görseli vardır.
 
@@ -76,7 +105,7 @@ Doğrulama bilerek sahte: kullanıcı önce görevi X'te açmak zorunda ("Open")
 
 | Yol | Ne yapar |
 |---|---|
-| `/` | Site |
+| `/early-access` | Pass sayfası |
 | `/p/:no` | Pass paylaşım linki. X bu sayfadan önizlemeyi alır, kullanıcıyı siteye yönlendirir |
 | `/og/pass/:no.png` | Pass'e özel 1200×630 önizleme görseli |
 | `/og.png` | Sitenin genel önizleme görseli |

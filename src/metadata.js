@@ -27,3 +27,31 @@ export function firstMetadata(path, base) {
     ],
   };
 }
+
+// The base URL is permanent once the creator signs. Check the public host,
+// even when the operator is using the local setup page.
+export async function checkMetadata(base, request = fetch) {
+  const signal = AbortSignal.timeout(8000);
+  const image = new URL('/first-collection.png', base).href;
+  const options = { signal, redirect: 'error', cache: 'no-store' };
+  await Promise.all(
+    ['collection', '1', '10000'].map(async (id) => {
+      const r = await request(base + id, options);
+      if (
+        !r.ok ||
+        !r.headers.get('content-type')?.startsWith('application/json')
+      )
+        throw Error('Missing metadata');
+      const actual = await r.json();
+      const expected = firstMetadata('/metadata/first/' + id, base);
+      if (actual.name !== expected.name || actual.image !== image)
+        throw Error('Metadata mismatch');
+    }),
+  );
+  const r = await request(image, options);
+  if (!r.ok || !r.headers.get('content-type')?.startsWith('image/png'))
+    throw Error('Missing artwork');
+  const data = Buffer.from(await r.arrayBuffer());
+  if (data.length < 24 || data.readUInt32BE(0) !== 0x89504e47)
+    throw Error('Invalid artwork');
+}
