@@ -273,7 +273,8 @@ async function load() {
   if (!config.factory || !reader) return;
   if ((await reader.getNetwork()).chainId !== BigInt(config.chainId))
     throw Error('Incorrect network');
-  if (keccak256(await reader.getCode(config.factory)) !== abi.runtimeHash)
+  const hash = keccak256(await reader.getCode(config.factory));
+  if (![abi.runtimeHash, abi.legacyRuntimeHash].includes(hash))
     throw Error('Factory bytecode does not match this build.');
   factory = new Contract(config.factory, abi.factory, reader);
   const address = await factory.firstDrop();
@@ -303,7 +304,24 @@ async function load() {
 }
 async function refresh() {
   if (refreshing) await refreshing;
-  refreshing = load().catch((e) => {
+  refreshing = load().catch(async (e) => {
+    if (config.first && config.factory) {
+      try {
+        const sale = await json('/api/first-sale');
+        if (!same(sale.id, config.first) || !same(sale.factory, config.factory))
+          throw Error('First Collection mismatch');
+        drops = [{
+          ...first, id: sale.id, creator: sale.creator, live: sale.live,
+          price: BigInt(sale.price), supply: BigInt(sale.supply),
+          minted: BigInt(sale.minted),
+        }];
+        factory = null;
+        notice('First Collection loaded. Refresh to retry other collections and wallet balances.');
+        return;
+      } catch (failure) {
+        console.warn(failure);
+      }
+    }
     error(e);
     notice('Network unavailable. Refresh before transacting.');
     factory = null;
@@ -314,7 +332,7 @@ async function refresh() {
 }
 const status = (d) =>
   !d.creator
-    ? 'Upcoming'
+    ? (config.first ? 'Unavailable' : 'Upcoming')
     : d.minted === d.supply
       ? 'Sold out'
       : d.live
@@ -1162,6 +1180,12 @@ function mountMint(d) {
     maximum.disabled = !live || n === max;
     $('#total').innerHTML = valid ? money(d.price * BigInt(n)) : '—';
     $('#allocation').textContent = valid ? reward(d, BigInt(n)) : '—';
+    if (!d.creator && config.first) {
+      buy.disabled = false;
+      buy.textContent = 'Retry connection';
+      $('#mint-note').textContent = 'Could not verify mint status. Try again.';
+      return;
+    }
     buy.disabled = !live || !valid;
     buy.textContent = !live
       ? status(d) === 'Upcoming'
@@ -1204,6 +1228,7 @@ function mountMint(d) {
   };
   update();
   buy.onclick = async () => {
+    if (!d.creator && config.first) return refresh();
     if (!account) return $('#connect').click();
     if (!qty.reportValidity()) return;
     const n = BigInt(qty.valueAsNumber),

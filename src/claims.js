@@ -96,7 +96,7 @@ export function claimsService(provider, factory, abi, store, launch = {}) {
   async function validate() {
     check((await provider.getNetwork()).chainId === 4663n, 'Wrong network.');
     check(
-      keccak256(await provider.getCode(factory)) === abi.runtimeHash,
+      [abi.runtimeHash, abi.legacyRuntimeHash].includes(keccak256(await provider.getCode(factory))),
       'Factory mismatch.',
     );
   }

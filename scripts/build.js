@@ -37,6 +37,8 @@ if (!process.exitCode) {
     'public/contracts.json',
     JSON.stringify({
       factory: Launchpad.abi,
+      // Launchpad deployed before the per-transaction cap was removed.
+      legacyRuntimeHash: '0xeab8eceb25b16e2b0e30ecbc85567e749621ced0113fc92e783f206c9596ddc6',
       runtimeHash: keccak256('0x' + Launchpad.evm.deployedBytecode.object),
       drop: Drop.abi,
       first: FirstCollection.abi,

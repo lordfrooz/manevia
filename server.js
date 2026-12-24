@@ -8,7 +8,7 @@ import { CFG } from './src/config.js';
 import { launchNetwork } from './src/network.js';
 import { fetchFirstQuote } from './src/first.js';
 import { firstMetadata, checkMetadata } from './src/metadata.js';
-import { JsonRpcProvider } from 'ethers';
+import { Contract, JsonRpcProvider, keccak256 } from 'ethers';
 import { claimStore, claimsService } from './src/claims.js';
 import { makeStore, Conflict } from './src/db.js';
 import { lookupFollowers } from './src/x.js';
@@ -21,11 +21,33 @@ const launch = launchNetwork(process.env, CFG.production);
 const db = await makeStore();
 if (launch.factory && CFG.production && !db.pool) throw Error('Set DATABASE_URL for claim records before launch.');
 const records = await claimStore(db.pool,join(here,'manevia-claims.sqlite'));
-const claims = launch.factory ? claimsService(
-  new JsonRpcProvider(launch.rpc,undefined,{batchMaxCount:1}),
-  launch.factory, JSON.parse(await readFile(join(PUBLIC,'contracts.json'),'utf8')),
-  records, launch
-) : null;
+const provider = launch.factory
+  ? new JsonRpcProvider(launch.rpc, undefined, { batchMaxCount: 1 })
+  : null;
+const abi = provider && JSON.parse(await readFile(join(PUBLIC, 'contracts.json'), 'utf8'));
+const claims = provider && claimsService(provider, launch.factory, abi, records, launch);
+
+async function readFirstSale() {
+  const registry = new Contract(launch.factory, abi.factory, provider);
+  const drop = new Contract(launch.first, abi.first, provider);
+  const [network, code, address, treasury] = await Promise.all([
+    provider.getNetwork(), provider.getCode(launch.factory),
+    registry.firstDrop(), drop.TREASURY(),
+  ]);
+  if (network.chainId !== BigInt(launch.chainId) ||
+      ![abi.runtimeHash, abi.legacyRuntimeHash].includes(keccak256(code)) ||
+      address !== launch.first || treasury.toLowerCase() !== launch.treasury.toLowerCase())
+    throw Error('First Collection verification failed');
+  const [creator, price, supply, minted, live] = await Promise.all([
+    drop.creator(), drop.price(), drop.supply(), drop.minted(), drop.live(),
+  ]);
+  return {
+    factory: launch.factory, id: address, creator, live,
+    price: String(price), supply: String(supply), minted: String(minted),
+  };
+}
+
+let firstSale;
 const COOKIE = 'mnv_s';
 const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
 const WALLET_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -175,6 +197,19 @@ let rateRequest, rateExpires = 0;
 async function api(req, res, path) {
   const ip = clientIp(req);
   const method = req.method;
+  if (method === 'GET' && path === '/api/first-sale') {
+    if (!launch.first) return fail(res, 404, 'First Collection unavailable');
+    if (!firstSale) {
+      firstSale = readFirstSale().finally(() => {
+        setTimeout(() => { firstSale = null; }, 3000);
+      });
+    }
+    try {
+      return json(res, 200, await firstSale);
+    } catch {
+      return fail(res, 503, 'Could not verify First Collection');
+    }
+  }
   if (method === 'GET' && path === '/api/eth-usd') {
     if (Date.now() >= rateExpires) {
       rateExpires = Date.now() + 15000;
