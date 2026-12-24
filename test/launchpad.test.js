@@ -42,3 +42,11 @@ test('require an open sale on the selected chain', () => {
     /wrong network/,
   );
 });
+
+test('allow more than 20 mints within remaining supply', () => {
+  const quote = mintQuote(
+    { ...sale, supply: '24' },
+    { ...request, quantity: '21' },
+  );
+  assert.equal(quote.remainingAfter, '0');
+});

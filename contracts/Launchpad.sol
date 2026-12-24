@@ -49,7 +49,7 @@ abstract contract Sale is ERC721Enumerable, ReentrancyGuard {
     }
 
     function mint(uint256 quantity) external payable nonReentrant {
-        require(live && quantity > 0 && quantity <= 20, "Sale closed or invalid amount");
+        require(live && quantity > 0, "Sale closed or invalid amount");
         require(quantity <= supply - minted, "Insufficient supply");
         require(msg.value == price * quantity, "Incorrect payment");
         uint256 first = minted + 1;

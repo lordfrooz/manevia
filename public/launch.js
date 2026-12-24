@@ -966,6 +966,33 @@ function create() {
     }
   };
 }
+async function waitForConfirmation(tx) {
+  // Keep wallet replacement detection while checking the chain directly.
+  let stopped = false;
+  let timer;
+  const direct = new Promise((resolve) => {
+    async function check() {
+      try {
+        const receipt = await reader.getTransactionReceipt(tx.hash);
+        if (receipt) {
+          resolve(receipt);
+          return;
+        }
+      } catch {
+        // The wallet still tracks the transaction during RPC outages.
+      }
+      if (!stopped) timer = setTimeout(check, 1500);
+    }
+    check();
+  });
+  try {
+    return await Promise.race([tx.wait(1, 120000), direct]);
+  } finally {
+    stopped = true;
+    clearTimeout(timer);
+  }
+}
+
 async function send(make, created = false, makeKind) {
   if (busy) return;
   busy = true;
@@ -981,7 +1008,7 @@ async function send(make, created = false, makeKind) {
     toast('Waiting for confirmation · ' + short(tx.hash), true);
     let receipt;
     try {
-      receipt = await tx.wait(1, 120000);
+      receipt = await waitForConfirmation(tx);
     } catch (e) {
       if (e.receipt?.status === 0) remember(tx.hash, 'Failed', kind);
       if (e.code === 'TRANSACTION_REPLACED') {
@@ -1110,7 +1137,7 @@ function reviewMint(d, n, value, fee, proceed) {
 function mountMint(d) {
   const live = status(d) === 'Live',
     remaining = d.creator ? d.supply - d.minted : 0n;
-  const max = Number(remaining > 20n ? 20n : remaining);
+  const max = Number(remaining);
   const host = $('#mint-panel');
   host.innerHTML = `<div class="line"><label for="qty">Quantity</label><div class="stepper"><button aria-label="Decrease quantity" id="less">−</button><input id="qty" type="number" min="1" max="${max || 1}" step="1" required value="${Math.min(selections.get(d.id) || 1, max || 1)}"><button aria-label="Increase quantity" id="more">+</button><button id="maximum">Max</button></div></div>
  <dl aria-live="polite"><dt>Total price</dt><dd id="total"></dd><dt>Token allocation</dt><dd id="allocation"></dd></dl>

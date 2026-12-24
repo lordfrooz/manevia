@@ -31,7 +31,7 @@ export function mintQuote(collection, { chainId, quantity }) {
   if (collection.saleOpen !== true) throw new Error('sale closed');
   const remaining = BigInt(supply) - amount(collection.minted, 'minted');
   const count = amount(quantity, 'quantity', 1n);
-  if (count > 20n || count > remaining) throw new Error('insufficient supply');
+  if (count > remaining) throw new Error('insufficient supply');
   return {
     quantity,
     totalWei: String(count * BigInt(priceWei)),
