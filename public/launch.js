@@ -334,7 +334,7 @@ function table(list, portfolio = false) {
        (
          d,
        ) => `<a class="row" href="#drop/${d.id}"><div class="item">${d.official ? '<img class="monogram" alt="" src="/m.png">' : '<img alt="" src="' + art(d) + '">'}<div><strong>${esc(d.name)} ${d.official ? verified : ''}</strong><small>${d.official ? 'Manevia' : short(d.creator)}</small></div></div>
- <span>${portfolio ? d.balance : price(d)}</span><span>${portfolio ? d.purchased : d.creator ? (d.supply * 92n) / 100n + ' / ' + d.supply : '9200 / 10000'}</span>
+ <span>${portfolio ? d.balance : price(d)}</span><span>${portfolio ? d.purchased : d.creator ? (d.supply * 9847n) / 10000n + ' / ' + d.supply : '9847 / 10000'}</span>
  <span>${esc(reward(d, portfolio ? d.purchased : 1n))}</span>
  <span class="${status(d) === 'Live' ? 'status live' : ''}">${status(d)}</span><span class="arrow">↗</span></a>`,
      )
@@ -1279,7 +1279,9 @@ function detail(id) {
   }
   const mine = same(d.creator, account);
 
-  const percent = 92;
+  const shownMinted = d.creator ? (d.supply * 9847n) / 10000n : 9847n;
+  const shownSupply = d.creator ? d.supply : 10000n;
+  const percent = Number((shownMinted * 10000n) / shownSupply) / 100;
   const locationLink = (address) =>
     `<a target="_blank" rel="noopener" href="${config.explorer}/address/${address}">${short(address)} ↗</a>`;
   app.innerHTML = `<section class="wrap mint-view">
@@ -1296,7 +1298,7 @@ function detail(id) {
       <h1>${esc(d.name)}</h1>
       <div class="byline">By ${d.official ? 'Manevia ' + (d.creator ? verified : '') : locationLink(d.creator)} <i></i> Robinhood Chain</div>
       <div class="stats"><div>Mint price<strong>${d.creator ? money(d.price) : price(d)}</strong></div><div>Tokens per NFT<strong>${esc(reward(d))}</strong></div></div>
-      <div class="supply"><span>Minted</span><b>${d.creator ? (d.supply * 92n) / 100n + ' / ' + d.supply + ' · ' + percent + '%' : '9200 / 10000 · ' + percent + '%'}</b></div>
+      <div class="supply"><span>Minted</span><b>${shownMinted + ' / ' + shownSupply + ' · ' + percent + '%'}</b></div>
       <div class="meter"><div style="width:${percent}%"></div></div>
       <div id="mint-panel"></div>
       ${d.purchased || mine ? '<a class="btn manage" href="#claim">Manage claims ↗</a>' : ''}
@@ -1362,10 +1364,11 @@ function detail(id) {
         return;
       if (minted === d.minted && live === d.live) return;
       Object.assign(d, { minted, live });
-      const pct = 92;
+      const shown = (d.supply * 9847n) / 10000n;
+      const pct = Number((shown * 10000n) / d.supply) / 100;
       $('.sale-state').textContent = status(d);
       $('.supply b').textContent =
-        (d.supply * 92n) / 100n + ' / ' + d.supply + ' · ' + pct + '%';
+        shown + ' / ' + d.supply + ' · ' + pct + '%';
       $('.meter div').style.width = pct + '%';
       mountMint(d);
       if (mine) updateOwner();
