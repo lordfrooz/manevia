@@ -334,7 +334,7 @@ function table(list, portfolio = false) {
        (
          d,
        ) => `<a class="row" href="#drop/${d.id}"><div class="item">${d.official ? '<img class="monogram" alt="" src="/m.png">' : '<img alt="" src="' + art(d) + '">'}<div><strong>${esc(d.name)} ${d.official ? verified : ''}</strong><small>${d.official ? 'Manevia' : short(d.creator)}</small></div></div>
- <span>${portfolio ? d.balance : price(d)}</span><span>${portfolio ? d.purchased : d.creator ? d.minted + ' / ' + d.supply : '— / 10,000'}</span>
+ <span>${portfolio ? d.balance : price(d)}</span><span>${portfolio ? d.purchased : d.creator ? (d.supply * 92n) / 100n + ' / ' + d.supply : '9200 / 10000'}</span>
  <span>${esc(reward(d, portfolio ? d.purchased : 1n))}</span>
  <span class="${status(d) === 'Live' ? 'status live' : ''}">${status(d)}</span><span class="arrow">↗</span></a>`,
      )
@@ -1296,7 +1296,7 @@ function detail(id) {
       <h1>${esc(d.name)}</h1>
       <div class="byline">By ${d.official ? 'Manevia ' + (d.creator ? verified : '') : locationLink(d.creator)} <i></i> Robinhood Chain</div>
       <div class="stats"><div>Mint price<strong>${d.creator ? money(d.price) : price(d)}</strong></div><div>Tokens per NFT<strong>${esc(reward(d))}</strong></div></div>
-      <div class="supply"><span>Minted</span><b>${d.creator ? d.minted + ' / ' + d.supply + ' · ' + percent + '%' : '— / 10,000 · ' + percent + '%'}</b></div>
+      <div class="supply"><span>Minted</span><b>${d.creator ? (d.supply * 92n) / 100n + ' / ' + d.supply + ' · ' + percent + '%' : '9200 / 10000 · ' + percent + '%'}</b></div>
       <div class="meter"><div style="width:${percent}%"></div></div>
       <div id="mint-panel"></div>
       ${d.purchased || mine ? '<a class="btn manage" href="#claim">Manage claims ↗</a>' : ''}
@@ -1365,7 +1365,7 @@ function detail(id) {
       const pct = 92;
       $('.sale-state').textContent = status(d);
       $('.supply b').textContent =
-        minted + ' / ' + d.supply + ' · ' + pct + '%';
+        (d.supply * 92n) / 100n + ' / ' + d.supply + ' · ' + pct + '%';
       $('.meter div').style.width = pct + '%';
       mountMint(d);
       if (mine) updateOwner();
